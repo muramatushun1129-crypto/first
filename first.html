@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>まって！タップ（プロトタイプ）</title>
+  <style>
+    :root{
+      --bg1:#0b1020;
+      --bg2:#081425;
+      --panel:rgba(255,255,255,.06);
+      --panel2:rgba(255,255,255,.10);
+      --text:rgba(255,255,255,.92);
+      --muted:rgba(255,255,255,.65);
+      --accent:#7cf0ff;
+      --good:#7cff9a;
+      --warn:#ffd37c;
+      --bad:#ff7c9d;
+      --shadow: 0 18px 50px rgba(0,0,0,.35);
+    }
+    *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body{ height:100%; margin:0; font-family: ui-sans-serif, system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    body{
+      color:var(--text);
+      background:
+        radial-gradient(1200px 700px at 50% 20%, rgba(124,240,255,.10), transparent 60%),
+        radial-gradient(900px 600px at 20% 80%, rgba(124,255,154,.09), transparent 60%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      overflow:hidden;
+      touch-action:manipulation;
+    }
+
+    .wrap{
+      height:100%;
+      display:flex;
+      flex-direction:column;
+      padding:16px 14px 18px;
+      gap:12px;
+      max-width:820px;
+      margin:0 auto;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background:var(--panel);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:16px;
+      padding:12px 12px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand{
+      display:flex; flex-direction:column; gap:2px;
+      min-width: 170px;
+    }
+    .brand .title{ font-weight:800; letter-spacing:.02em; font-size:14px; }
+    .brand .sub{ color:var(--muted); font-size:12px; }
+
+    .stats{
+      display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;
+    }
+    .stat{
+      background:var(--panel2);
+      border:1px solid rgba(255,255,255,.10);
+      padding:8px 10px;
+      border-radius:14px;
+      min-width: 94px;
+      text-align:center;
+    }
+    .stat .k{ font-size:11px; color:var(--muted); }
+    .stat .v{ font-size:18px; font-weight:800; margin-top:2px; }
+
+    main{
+      position:relative;
+      flex:1;
+      display:grid;
+      place-items:center;
+      background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:20px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    canvas{ width:100%; height:100%; display:block; }
+
+    .hud{
+      position:absolute;
+      left:14px; right:14px;
+      bottom:12px;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      pointer-events:none;
+    }
+    .pill{
+      pointer-events:none;
+      background:rgba(0,0,0,.28);
+      border:1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(6px);
+      border-radius:999px;
+      padding:8px 12px;
+      color:rgba(255,255,255,.88);
+      font-size:12px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow: 0 0 16px rgba(124,240,255,.7); }
+
+    .overlay{
+      position:absolute; inset:0;
+      display:grid;
+      place-items:center;
+      padding:18px;
+      background: radial-gradient(900px 600px at 50% 30%, rgba(0,0,0,.45), rgba(0,0,0,.70));
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .22s ease;
+    }
+    .overlay.show{ opacity:1; pointer-events:auto; }
+
+    .card{
+      width:min(520px, 100%);
+      background:rgba(255,255,255,.07);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:18px;
+      padding:16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+    }
+    .card h1{
+      margin:0 0 8px;
+      font-size:18px;
+      letter-spacing:.01em;
+    }
+    .card p{
+      margin:0 0 12px;
+      color:rgba(255,255,255,.78);
+      font-size:13px;
+      line-height:1.55;
+    }
+    .row{
+      display:flex; gap:10px; flex-wrap:wrap;
+      margin-top:12px;
+    }
+    button{
+      flex:1;
+      min-width: 180px;
+      padding:12px 14px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(255,255,255,.10);
+      color:var(--text);
+      font-weight:800;
+      letter-spacing:.02em;
+      cursor:pointer;
+      transition: transform .08s ease, background .18s ease;
+    }
+    button:active{ transform: translateY(1px) scale(.99); }
+    button.primary{
+      background: linear-gradient(90deg, rgba(124,240,255,.20), rgba(124,255,154,.16));
+      border-color: rgba(124,240,255,.26);
+    }
+    .small{
+      font-size:12px;
+      color:rgba(255,255,255,.65);
+      margin-top:10px;
+    }
+
+    .toast{
+      position:absolute;
+      top:14px;
+      left:50%;
+      transform:translateX(-50%);
+      background:rgba(0,0,0,.35);
+      border:1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(8px);
+      border-radius:999px;
+      padding:10px 14px;
+      font-weight:900;
+      letter-spacing:.03em;
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .16s ease, transform .16s ease;
+      box-shadow: 0 12px 28px rgba(0,0,0,.28);
+    }
+    .toast.show{
+      opacity:1;
+      transform:translateX(-50%) translateY(2px);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="title">まって！タップ（プロトタイプ）</div>
+        <div class="sub">“早押し”じゃなくて “ちょうどいい” を狙う</div>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">スコア</div>
+          <div class="v" id="score">0</div>
+        </div>
+        <div class="stat">
+          <div class="k">連続成功</div>
+          <div class="v" id="streak">0</div>
+        </div>
+        <div class="stat">
+          <div class="k">ベスト</div>
+          <div class="v" id="best">0</div>
+        </div>
+        <div class="stat">
+          <div class="k">難易度</div>
+          <div class="v" id="level">1</div>
+        </div>
+      </div>
+    </header>
+
+    <main id="stage" aria-label="game">
+      <canvas id="c"></canvas>
+
+      <div class="toast" id="toast">PERFECT</div>
+
+      <div class="hud">
+        <div class="pill"><span class="dot"></span><span id="hint">タップで開始</span></div>
+        <div class="pill">ミス残り: <b id="lives">3</b></div>
+      </div>
+
+      <div class="overlay show" id="overlay">
+        <div class="card">
+          <h1>ルール</h1>
+          <p>
+            真ん中の丸が <b>「ちょうどいいゾーン」</b>になった瞬間にタップ。<br>
+            <b>早すぎ</b>も <b>遅すぎ</b>もミス。<b>3回ミス</b>で終了。
+          </p>
+          <div class="row">
+            <button class="primary" id="btnStart">はじめる</button>
+            <button id="btnPractice">練習（ゆっくり）</button>
+          </div>
+          <div class="small">
+            ※スマホは画面タップ、PCはクリック / スペースでもOK
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+(() => {
+  // ====== Canvas setup ======
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: true });
+
+  const ui = {
+    score: document.getElementById('score'),
+    streak: document.getElementById('streak'),
+    best: document.getElementById('best'),
+    level: document.getElementById('level'),
+    lives: document.getElementById('lives'),
+    overlay: document.getElementById('overlay'),
+    btnStart: document.getElementById('btnStart'),
+    btnPractice: document.getElementById('btnPractice'),
+    hint: document.getElementById('hint'),
+    toast: document.getElementById('toast'),
+    stage: document.getElementById('stage'),
+  };
+
+  const BEST_KEY = 'matte_tap_best_v1';
+  let best = Number(localStorage.getItem(BEST_KEY) || 0);
+
+  // Resize to device pixel ratio for crisp rendering
+  function resize() {
+    const dpr = Math.max(1, Math.min(2.5, window.devicePixelRatio || 1));
+    const rect = ui.stage.getBoundingClientRect();
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize, { passive: true });
+  resize();
+
+  // ====== Game state ======
+  const state = {
+    running: false,
+    practice: false,
+    score: 0,
+    streak: 0,
+    level: 1,
+    lives: 3,
+
+    // cycle params
+    t: 0,            // time in current cycle [0..period)
+    period: 1700,    // ms, changes with difficulty
+    basePeriod: 1700,
+    phase: 0,        // random start offset per cycle
+    // ring radii in pixels (computed each frame)
+    rMin: 36,
+    rMax: 130,
+    sweet: {
+      center: 0.70,  // in normalized size (0..1) around where "best zone" occurs
+      width: 0.08,   // success band width; will shrink w/ difficulty
+    },
+    // feedback
+    lastResult: null,
+    freezeMs: 0,
+    shake: 0,
+  };
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function computeDifficulty() {
+    // Level increases with score, slowly
+    state.level = 1 + Math.floor(state.score / 8);
+    ui.level.textContent = state.level;
+
+    // Period shortens, but not too much
+    const minP = 900;
+    const maxP = state.practice ? 2200 : 1800;
+    const target = state.practice ? 2000 : 1700;
+    const p = target - (state.level - 1) * (state.practice ? 35 : 55);
+    state.period = clamp(p, minP, maxP);
+
+    // Sweet band shrinks gently, but keep accessible
+    const baseW = state.practice ? 0.13 : 0.10;
+    const w = baseW - (state.level - 1) * (state.practice ? 0.004 : 0.006);
+    state.sweet.width = clamp(w, 0.045, baseW);
+
+    // Sweet center can drift a tiny bit to keep it fresh
+    state.sweet.center = clamp(0.68 + Math.sin((state.level+1)*0.6) * 0.03, 0.62, 0.74);
+  }
+
+  function resetGame(practice=false) {
+    state.practice = practice;
+    state.running = true;
+    state.score = 0;
+    state.streak = 0;
+    state.level = 1;
+    state.lives = 3;
+    state.t = 0;
+    state.phase = Math.random() * 999;
+    state.freezeMs = 0;
+    state.shake = 0;
+    state.lastResult = null;
+    computeDifficulty();
+    syncUI();
+    ui.hint.textContent = '「ちょうどいい」でタップ';
+  }
+
+  function syncUI() {
+    ui.score.textContent = state.score;
+    ui.streak.textContent = state.streak;
+    ui.lives.textContent = state.lives;
+    ui.best.textContent = best;
+    ui.level.textContent = state.level;
+  }
+
+  function showToast(text, kind='perfect') {
+    ui.toast.textContent = text;
+    ui.toast.style.borderColor =
+      kind === 'perfect' ? 'rgba(124,255,154,.40)'
+      : kind === 'good'  ? 'rgba(124,240,255,.35)'
+      : kind === 'ok'    ? 'rgba(255,211,124,.35)'
+      : 'rgba(255,124,157,.40)';
+
+    ui.toast.style.background =
+      kind === 'perfect' ? 'rgba(124,255,154,.16)'
+      : kind === 'good'  ? 'rgba(124,240,255,.14)'
+      : kind === 'ok'    ? 'rgba(255,211,124,.14)'
+      : 'rgba(255,124,157,.16)';
+
+    ui.toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => ui.toast.classList.remove('show'), 520);
+  }
+
+  function endGame() {
+    state.running = false;
+    ui.hint.textContent = 'タップで再開（はじめる）';
+    // update best
+    if (state.score > best) {
+      best = state.score;
+      localStorage.setItem(BEST_KEY, String(best));
+    }
+    syncUI();
+
+    // show overlay
+    ui.overlay.querySelector('h1').textContent = '終了！';
+    ui.overlay.querySelector('p').innerHTML =
+      `スコア: <b>${state.score}</b>　連続成功: <b>${state.streak}</b><br>` +
+      `ベスト: <b>${best}</b>`;
+    ui.btnStart.textContent = 'もう一回';
+    ui.btnPractice.textContent = '練習でやる';
+    ui.overlay.classList.add('show');
+  }
+
+  // ====== Circle function ======
+  // We'll use a smooth "in-out" waveform that goes up then down:
+  // s = 0..1..0 over a period using cosine
+  function size01(ms) {
+    const x = ((ms + state.phase) % state.period) / state.period; // 0..1
+    // 0..1..0
+    return 0.5 - 0.5 * Math.cos(x * Math.PI * 2);
+  }
+
+  function judgeTap(s) {
+    const c = state.sweet.center;
+    const w = state.sweet.width;
+
+    const dist = Math.abs(s - c);
+    if (dist <= w * 0.35) return 'PERFECT';
+    if (dist <= w * 0.70) return 'GREAT';
+    if (dist <= w * 1.00) return 'GOOD';
+    // Early/late flavor for messaging
+    return (s < c) ? 'TOO EARLY' : 'TOO LATE';
+  }
+
+  function applyResult(result) {
+    // Freeze a moment for "hit feel"
+    state.freezeMs = 90;
+
+    if (result === 'PERFECT') {
+      state.score += 3;
+      state.streak += 1;
+      state.shake = 1.2;
+      showToast('PERFECT', 'perfect');
+    } else if (result === 'GREAT') {
+      state.score += 2;
+      state.streak += 1;
+      state.shake = 0.9;
+      showToast('GREAT', 'good');
+    } else if (result === 'GOOD') {
+      state.score += 1;
+      state.streak += 1;
+      state.shake = 0.6;
+      showToast('GOOD', 'ok');
+    } else {
+      state.lives -= 1;
+      state.streak = 0;
+      state.shake = 1.6;
+      showToast(result === 'TOO EARLY' ? 'EARLY…' : 'LATE…', 'bad');
+      // If they miss, slightly ease difficulty (gentle)
+      if (!state.practice) state.score = Math.max(0, state.score - 1);
+    }
+
+    // small "cycle reset" so next attempt feels fresh
+    state.phase = Math.random() * 999;
+    state.t = 0;
+
+    computeDifficulty();
+    syncUI();
+
+    if (state.lives <= 0) endGame();
+  }
+
+  function onTap() {
+    if (ui.overlay.classList.contains('show')) return; // overlay handles its buttons
+    if (!state.running) {
+      ui.overlay.classList.add('show');
+      return;
+    }
+    // judge current size
+    const s = size01(state.t);
+    const res = judgeTap(s);
+    applyResult(res);
+  }
+
+  // ====== Input ======
+  ui.stage.addEventListener('pointerdown', (e) => {
+    // Avoid double triggers on touch
+    e.preventDefault?.();
+    if (ui.overlay.classList.contains('show')) return;
+    onTap();
+  }, { passive:false });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      if (ui.overlay.classList.contains('show')) return;
+      onTap();
+    }
+  });
+
+  ui.btnStart.addEventListener('click', () => {
+    ui.overlay.classList.remove('show');
+    resetGame(false);
+  });
+  ui.btnPractice.addEventListener('click', () => {
+    ui.overlay.classList.remove('show');
+    resetGame(true);
+  });
+
+  // ====== Render loop ======
+  let last = performance.now();
+
+  function draw(now) {
+    const dt = now - last;
+    last = now;
+
+    // update time
+    if (state.running) {
+      if (state.freezeMs > 0) {
+        state.freezeMs -= dt;
+      } else {
+        state.t += dt;
+      }
+    } else {
+      // idle animation even when stopped
+      state.t += dt * 0.6;
+    }
+
+    // layout
+    const w = ui.stage.clientWidth;
+    const h = ui.stage.clientHeight;
+
+    // Clear
+    ctx.clearRect(0, 0, w, h);
+
+    // subtle star/noise dots
+    ctx.globalAlpha = 0.35;
+    for (let i = 0; i < 28; i++) {
+      const px = (i * 97 + (now * 0.02)) % w;
+      const py = (i * 53 + (now * 0.03)) % h;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(px, py, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+
+    // center
+    const cx0 = w / 2;
+    const cy0 = h / 2;
+
+    // screen shake (very subtle)
+    state.shake = Math.max(0, state.shake - dt * 0.004);
+    const sx = (Math.sin(now * 0.06) * state.shake) * 3;
+    const sy = (Math.cos(now * 0.07) * state.shake) * 3;
+
+    const cx = cx0 + sx;
+    const cy = cy0 + sy;
+
+    // compute radii
+    const minSide = Math.min(w, h);
+    state.rMin = clamp(minSide * 0.10, 34, 60);
+    state.rMax = clamp(minSide * 0.32, 110, 190);
+
+    const s = size01(state.t); // 0..1..0
+    const r = state.rMin + (state.rMax - state.rMin) * s;
+
+    // sweet zone as ring (visual hint)
+    // Map sweet center/width into radius band based on current mapping.
+    const sc = state.sweet.center;
+    const sw = state.sweet.width;
+    const rSweetMin = state.rMin + (state.rMax - state.rMin) * clamp(sc - sw, 0, 1);
+    const rSweetMax = state.rMin + (state.rMax - state.rMin) * clamp(sc + sw, 0, 1);
+
+    // Draw sweet ring
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // ring glow
+    const grad = ctx.createRadialGradient(0,0,rSweetMin*0.92, 0,0,rSweetMax*1.06);
+    grad.addColorStop(0, 'rgba(124,255,154,0)');
+    grad.addColorStop(0.55, 'rgba(124,255,154,0.10)');
+    grad.addColorStop(1, 'rgba(124,255,154,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, rSweetMax * 1.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ring stroke
+    ctx.strokeStyle = 'rgba(124,255,154,0.20)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, (rSweetMin + rSweetMax)/2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Draw main circle
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // circle gradient
+    const g2 = ctx.createRadialGradient(-r*0.25, -r*0.25, r*0.18, 0,0, r*1.15);
+    g2.addColorStop(0, 'rgba(124,240,255,0.40)');
+    g2.addColorStop(0.55, 'rgba(124,240,255,0.12)');
+    g2.addColorStop(1, 'rgba(255,255,255,0.06)');
+    ctx.fillStyle = g2;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // outline
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // inner highlight
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(-r*0.22, -r*0.24, r*0.35, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // Instruction text (center)
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.80)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${clamp(minSide*0.040, 14, 22)}px ui-sans-serif, system-ui`;
+    const msg = state.running ? 'TAP!' : 'TAP TO START';
+    ctx.fillText(msg, cx0, cy0);
+    ctx.restore();
+
+    // footer helper
+    if (!state.running && !ui.overlay.classList.contains('show')) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = `600 ${clamp(minSide*0.030, 12, 16)}px ui-sans-serif, system-ui`;
+      ctx.textAlign = 'center';
+      ctx.fillText('画面タップ / クリック / スペース', cx0, h - 28);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(draw);
+  }
+
+  // init UI
+  ui.best.textContent = best;
+  syncUI();
+  requestAnimationFrame(draw);
+
+  // Start in overlay
+  ui.overlay.classList.add('show');
+})();
+</script>
+</body>
+</html>
